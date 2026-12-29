@@ -9,6 +9,12 @@ Touch controls for first-person Godot 4 games: a drawn virtual stick, drag-to-lo
 
 gs-mobile is a [GameSpice](https://gamespice.net) addon under the MIT licence, built with Claude Code. `examples/mobile_selftest.tscn` runs headless. The games in [Zee's Games](https://zeesgames.com) are built on the GameSpice addons and run on live servers, including in phone browsers.
 
+## What it looks like
+
+![The touch overlay: move stick and game buttons](https://raw.githubusercontent.com/gamespice-platform/mobile/main/docs/mobile.jpg)
+
+The touch overlay: move stick and game buttons, in a demo scene with placeholder data.
+
 ## Install / Getting started
 
 Copy `addons/gs_mobile/` into your project next to `gs_core`, `gs_ui` and `gs_player_controller`, and enable the plugin.
