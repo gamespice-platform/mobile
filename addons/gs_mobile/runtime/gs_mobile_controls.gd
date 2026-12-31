@@ -29,6 +29,8 @@ var eye_fn: Callable = Callable()
 var crosshair_fn: Callable = Callable()
 ## () -> bool: false while the player is dead, spectating or in a menu; gyro, aim assist and auto-fire pause.
 var live_fn: Callable = Callable()
+## The same said by a flag: false holds the three off without anything being asked.
+var live: bool = true
 ## (Vector2 viewport position) -> bool: true leaves that touch alone (the game's own menu button, say).
 var ignore_fn: Callable = Callable()
 
