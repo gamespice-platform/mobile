@@ -87,11 +87,7 @@ func stop() -> void:
 
 ## Degrees (yaw, pitch) the phone turned since the last call, times [param sensitivity]; zero when not running.
 func take(sensitivity: float = 1.0, invert_y: bool = false) -> Vector2:
-	var out := _pending * sensitivity
-	_pending = Vector2.ZERO
-	if invert_y:
-		out.y = -out.y
-	return out
+	return GSSimMobileControls.take_gyro(self, sensitivity, invert_y)
 
 
 ## Adds one motion sample by hand, as the browser's callback does. For a suite.

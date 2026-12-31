@@ -27,21 +27,7 @@ var _pulse_left: float = 0.0
 ## Advances by [param delta] seconds with [param target] under the crosshair; returns [member firing].
 ## [param enabled] false (rules, prefs, a dead or spectating player) releases and forgets the target.
 func update(delta: float, target: int, enabled: bool = true) -> bool:
-	if not enabled or target != TARGET_ENEMY:
-		reset()
-		return false
-	_on_enemy_s += maxf(0.0, delta)
-	if _on_enemy_s < reaction_s:
-		firing = false
-		return false
-	if automatic:
-		firing = true
-		return true
-	_pulse_left -= delta
-	if _pulse_left <= 0.0:
-		firing = not firing
-		_pulse_left = pulse_s
-	return firing
+	return GSSimMobileControls.autofire(self, delta, target, enabled)
 
 
 ## What is under a ray, for a game without its own crosshair query: one [method PhysicsDirectSpaceState3D.intersect_ray]

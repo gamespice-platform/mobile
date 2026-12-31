@@ -100,8 +100,8 @@ func _ready() -> void:
 		buttons.name = "Buttons"
 		buttons.only_on_touch = false
 		buttons.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		buttons.button_down.connect(_on_button.bind(true))
-		buttons.button_up.connect(_on_button.bind(false))
+		buttons.button_down.connect(GSSimMobileControls.button.bind(self, true))
+		buttons.button_up.connect(GSSimMobileControls.button.bind(self, false))
 		add_child(buttons)
 	if not rules.changed.is_connected(_queue_refresh):
 		rules.changed.connect(_queue_refresh)
@@ -154,80 +154,12 @@ func refresh() -> void:
 
 ## True when the overlay forwards [param event] itself, so the game must not hand it to the sampler as well.
 func takes(event: InputEvent) -> bool:
-	return touch and (event is InputEventScreenTouch or event is InputEventScreenDrag)
+	return GSSimMobileControls.takes(self, event)
 
 
 ## A declared button held by a finger, or [constant FIRE] held by auto-fire (touch or, if the server says so, desktop).
 func is_held(id: StringName) -> bool:
-	if id == FIRE and autofire.firing:
-		return true
-	return touch and buttons != null and buttons.is_held(id)
-
-
-func _input(event: InputEvent) -> void:
-	if not touch or _touch_sampler == null:
-		return
-	if event is InputEventScreenTouch:
-		_route_touch(event as InputEventScreenTouch)
-	elif event is InputEventScreenDrag:
-		_route_drag(event as InputEventScreenDrag)
-
-
-func _route_touch(event: InputEventScreenTouch) -> void:
-	if not event.pressed:
-		if _shift.has(event.index):
-			_forward(event, float(_shift[event.index]))
-			var _gone := _shift.erase(event.index)
-			if event.index == _move_finger:
-				_move_finger = -1
-				queue_redraw()
-			elif event.index == _look_finger:
-				_look_finger = -1
-		return
-	var at := event.position
-	if (buttons != null and buttons.contains_point(at)) or (ignore_fn.is_valid() and bool(ignore_fn.call(at))):
-		return
-	var width := _viewport_width()
-	var zone := clampf(_touch_sampler.move_zone, 0.05, 0.95)
-	var lefty := effective.left_handed
-	var is_move := at.x >= width * (1.0 - zone) if lefty else at.x < width * zone
-	if (is_move and not effective.stick) or (not is_move and not effective.drag):
-		return
-	# Mirrored play shifts each finger into the side the sampler expects, by a fixed amount, so drag deltas stay exact.
-	var shift := 0.0
-	if lefty:
-		shift = -width * (1.0 - zone) if is_move else width * zone
-	_shift[event.index] = shift
-	if is_move and _move_finger == -1:
-		_move_finger = event.index
-		_move_origin = at
-		_move_now = at
-		queue_redraw()
-	elif not is_move and _look_finger == -1:
-		_look_finger = event.index
-	_forward(event, shift)
-
-
-func _route_drag(event: InputEventScreenDrag) -> void:
-	if not _shift.has(event.index):
-		return
-	if event.index == _move_finger and event.position.is_finite():
-		_move_now = event.position
-		queue_redraw()
-	_forward(event, float(_shift[event.index]))
-
-
-func _forward(event: InputEvent, shift: float) -> void:
-	var sent := event
-	if shift != 0.0:
-		sent = event.duplicate() as InputEvent
-		if sent is InputEventScreenTouch:
-			(sent as InputEventScreenTouch).position.x += shift
-		elif sent is InputEventScreenDrag:
-			(sent as InputEventScreenDrag).position.x += shift
-	_forwarding = true
-	_touch_sampler.handle_event(sent)
-	_forwarding = false
+	return GSSimMobileControls.held(self, id)
 
 
 ## The sampler's own filter: a touch the game forwarded as well is refused here, so no finger is handled twice.
@@ -235,50 +167,8 @@ func _sampler_ignores(_at: Vector2) -> bool:
 	return not _forwarding
 
 
-func _process(delta: float) -> void:
-	super._process(delta)
-	if sampler == null:
-		return
-	var live := not paused and (not live_fn.is_valid() or bool(live_fn.call()))
-	var turned := Vector2.ZERO
-	if touch and gyro.is_running():
-		turned = gyro.take(effective.gyro_sensitivity, effective.gyro_invert_y)
-		if live and turned != Vector2.ZERO:
-			_turn(turned.x, turned.y)
-	var steering := _move_finger != -1 or _look_finger != -1 or turned != Vector2.ZERO
-	if effective.aim_assist and live and steering and targets_fn.is_valid() and eye_fn.is_valid():
-		var targets: PackedVector3Array = targets_fn.call()
-		var eye: Vector3 = eye_fn.call()
-		var aimed := aim_assist.step(eye, sampler.yaw, sampler.pitch, targets, rules.aim_strength, delta)
-		_turn(aimed.x - sampler.yaw, aimed.y - sampler.pitch)
-	var kind := GSMobileAutoFire.TARGET_NONE
-	var armed := effective.autofire and live and crosshair_fn.is_valid()
-	if armed:
-		kind = int(crosshair_fn.call())
-	var was := autofire.firing
-	var _now := autofire.update(delta, kind, armed)
-	if autofire.firing != was:
-		_sync_hold(FIRE)
-		if touch:
-			queue_redraw()
-
-
-func _turn(yaw_by: float, pitch_by: float) -> void:
-	sampler.yaw = wrapf(sampler.yaw + yaw_by, -180.0, 180.0)
-	sampler.pitch = clampf(sampler.pitch + pitch_by, sampler.tunables.pitch_min, sampler.tunables.pitch_max)
-
-
-func _on_button(id: StringName, down: bool) -> void:
-	_sync_hold(id)
-	if down:
-		button_pressed.emit(id)
-	else:
-		button_released.emit(id)
-
-
 func _sync_hold(id: StringName) -> void:
-	if _touch_sampler != null and _hold_bits.has(id):
-		_touch_sampler.hold(int(_hold_bits[id]), is_held(id))
+	GSSimMobileControls.sync(self, id)
 
 
 func _set_autofire(on: bool) -> void:
@@ -288,24 +178,11 @@ func _set_autofire(on: bool) -> void:
 
 
 func _release_all_holds() -> void:
-	if _touch_sampler == null:
-		return
-	for id: StringName in _hold_bits:
-		_touch_sampler.hold(int(_hold_bits[id]), false)
+	GSSimMobileControls.release_holds(self)
 
 
-## Lifts every finger the overlay forwarded, so a sampler switched away from touch is not left walking.
 func _drop_fingers() -> void:
-	for index: int in _shift.keys():
-		var up := InputEventScreenTouch.new()
-		up.index = index
-		up.pressed = false
-		_forward(up, 0.0)
-	_shift.clear()
-	_move_finger = -1
-	_look_finger = -1
-	if buttons != null:
-		buttons.release_all()
+	GSSimMobileControls.drop_fingers(self)
 
 
 func _queue_refresh() -> void:
@@ -322,43 +199,6 @@ func _on_resized() -> void:
 
 func _viewport_width() -> float:
 	return get_viewport().get_visible_rect().size.x if is_inside_tree() else 1152.0
-
-
-func _to_local(at: Vector2) -> Vector2:
-	return get_global_transform_with_canvas().affine_inverse() * at
-
-
-func _draw() -> void:
-	if not touch or _touch_sampler == null:
-		return
-	if effective.stick:
-		_draw_stick()
-	if effective.autofire and buttons != null and rules.shows_button(FIRE):
-		var r := buttons.radius_of(FIRE)
-		if r > 0.0:
-			var ring := colour(&"highlight") if autofire.firing else Color(colour(&"dim"), 0.45)
-			draw_arc(buttons.centre_of(FIRE), r + 6.0, 0.0, TAU, 48, ring, 3.0 if autofire.firing else 2.0, true)
-
-
-func _draw_stick() -> void:
-	var scale_x := maxf(0.01, get_global_transform_with_canvas().get_scale().x)
-	var radius := _touch_sampler.stick_radius / scale_x
-	var plate := colour(&"plate")
-	var edge := colour(&"plate_edge")
-	if _move_finger == -1:
-		# A faint stick where a thumb usually lands, so a new player sees that the side moves.
-		var x := size.x * _touch_sampler.move_zone * 0.45
-		var rest := Vector2(size.x - x if effective.left_handed else x, size.y - radius - 48.0)
-		draw_circle(rest, radius, Color(plate, plate.a * 0.35))
-		draw_arc(rest, radius, 0.0, TAU, 48, Color(edge, edge.a * 0.8), 2.0, true)
-		draw_circle(rest, radius * 0.42, Color(plate, plate.a * 0.5))
-		return
-	var origin := _to_local(_move_origin)
-	var knob := origin + (_to_local(_move_now) - origin).limit_length(radius)
-	draw_circle(origin, radius, Color(plate, plate.a * 0.6))
-	draw_arc(origin, radius, 0.0, TAU, 48, edge, 2.0, true)
-	draw_circle(knob, radius * 0.42, Color(plate, minf(1.0, plate.a + 0.2)))
-	draw_arc(knob, radius * 0.42, 0.0, TAU, 32, colour(&"text"), 2.0, true)
 
 
 func describe() -> Dictionary:
