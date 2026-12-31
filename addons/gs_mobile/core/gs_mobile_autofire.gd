@@ -35,15 +35,7 @@ func update(delta: float, target: int, enabled: bool = true) -> bool:
 ## aim the hitscan uses, and exclude the shooter's own bodies, so auto-fire sees what a shot would hit.
 static func ray_target(space: PhysicsDirectSpaceState3D, from: Vector3, dir: Vector3, reach: float, classify: Callable,
 		exclude: Array[RID] = [], mask: int = 0xFFFFFFFF) -> int:
-	if space == null or not classify.is_valid() or dir.length_squared() < 0.000001:
-		return TARGET_NONE
-	var query := PhysicsRayQueryParameters3D.create(from, from + dir.normalized() * reach, mask, exclude)
-	query.collide_with_areas = true
-	var hit := space.intersect_ray(query)
-	if hit.is_empty():
-		return TARGET_NONE
-	var collider: Object = hit.get("collider")
-	return int(classify.call(collider)) if collider != null else TARGET_NONE
+	return GSSimMobileControls.ray_target(space, from, dir, reach, classify, exclude, mask)
 
 
 func reset() -> void:

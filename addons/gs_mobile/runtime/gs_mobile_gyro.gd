@@ -29,16 +29,8 @@ var _gesture_cb: Variant = null
 
 ## Yaw and pitch rates (degrees per second, the sampler's signs) from DeviceMotion's rotationRate and the screen
 ## orientation [param angle] (0, 90, 180, 270). Not verified on every phone: a player can invert pitch in prefs.
-static func map_rates(alpha: float, beta: float, gamma: float, angle: int) -> Vector2:
-	var _unused := alpha
-	match posmod(angle, 360):
-		90:
-			return Vector2(beta, -gamma)
-		180:
-			return Vector2(-gamma, -beta)
-		270:
-			return Vector2(-beta, gamma)
-	return Vector2(gamma, beta)
+static func map_rates(_alpha: float, beta: float, gamma: float, angle: int) -> Vector2:
+	return GSSimMobileControls.map_rates(beta, gamma, angle)
 
 
 func is_running() -> bool:
@@ -92,12 +84,12 @@ func take(sensitivity: float = 1.0, invert_y: bool = false) -> Vector2:
 
 ## Adds one motion sample by hand, as the browser's callback does. For a suite.
 func feed(rates: Vector2, seconds: float) -> void:
-	_pending += rates * clampf(seconds, 0.0, MAX_GAP_S)
+	GSSimMobileControls.feed_gyro(self, rates, seconds)
 
 
 func _listen() -> void:
 	var win: Variant = GSWeb.get_global("window")
-	_motion_cb = GSWeb.create_callback(_CB_MOTION, _on_motion)
+	_motion_cb = GSWeb.create_callback(_CB_MOTION, GSSimMobileControls.motion.bind(self))
 	if win == null or _motion_cb == null:
 		state = State.UNSUPPORTED
 		return
@@ -139,33 +131,6 @@ func _on_answer(args: Array) -> void:
 
 func _on_refused(_args: Array) -> void:
 	state = State.DENIED
-
-
-func _on_motion(args: Array) -> void:
-	if state != State.RUNNING or args.is_empty() or args[0] == null:
-		return
-	var now := Time.get_ticks_usec()
-	var gap := 0.0 if _last_us == 0 else float(now - _last_us) / 1000000.0
-	_last_us = now
-	var rate: Variant = args[0].rotationRate
-	if rate == null or gap <= 0.0:
-		return
-	var rates := map_rates(_read(rate.alpha), _read(rate.beta), _read(rate.gamma), _screen_angle())
-	feed(rates, gap)
-
-
-static func _read(value: Variant) -> float:
-	if value is float or value is int:
-		return float(value) if is_finite(float(value)) else 0.0
-	return 0.0
-
-
-static func _screen_angle() -> int:
-	var screen: Variant = GSWeb.get_global("screen")
-	if screen != null and screen.orientation != null:
-		return int(_read(screen.orientation.angle))
-	var win: Variant = GSWeb.get_global("window")
-	return int(_read(win.orientation)) if win != null else 0
 
 
 func describe() -> Dictionary:
