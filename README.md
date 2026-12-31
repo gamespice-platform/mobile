@@ -1,6 +1,6 @@
 [![Mobile - GameSpice addon](https://raw.githubusercontent.com/gamespice-platform/mobile/main/docs/banner.png)](https://moddingcommunity.com/a/128-gs-mobile)
 
-Touch controls for first-person Godot 4 games: a drawn virtual stick, drag-to-look, game-declared buttons, optional gyro look on the web, and server-controlled aim assist and auto-fire.
+Touch controls for first-person Godot 4.7+ games: a drawn virtual stick, drag-to-look, game-declared buttons, optional gyro look on the web, and server-controlled aim assist and auto-fire.
 
 - Drives GameSpice Player Controller's `GSFpsTouchSampler`; the game keeps its own input pipeline.
 - Code only: drawn with `_draw` and GameSpice UI's theme colours, no textures.
