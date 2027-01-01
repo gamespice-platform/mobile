@@ -89,7 +89,7 @@ func feed(rates: Vector2, seconds: float) -> void:
 
 func _listen() -> void:
 	var win: Variant = GSWeb.get_global("window")
-	_motion_cb = GSWeb.create_callback(_CB_MOTION, GSSimMobileControls.motion.bind(self))
+	_motion_cb = GSWeb.create_callback(_CB_MOTION, GSSimStatic.of(&"GSSimMobileControls", &"motion").bind(self))
 	if win == null or _motion_cb == null:
 		state = State.UNSUPPORTED
 		return

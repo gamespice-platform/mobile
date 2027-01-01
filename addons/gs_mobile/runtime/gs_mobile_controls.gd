@@ -102,8 +102,8 @@ func _ready() -> void:
 		buttons.name = "Buttons"
 		buttons.only_on_touch = false
 		buttons.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		buttons.button_down.connect(GSSimMobileControls.button.bind(self, true))
-		buttons.button_up.connect(GSSimMobileControls.button.bind(self, false))
+		buttons.button_down.connect(GSSimStatic.of(&"GSSimMobileControls", &"button").bind(self, true))
+		buttons.button_up.connect(GSSimStatic.of(&"GSSimMobileControls", &"button").bind(self, false))
 		add_child(buttons)
 	if not rules.changed.is_connected(_queue_refresh):
 		rules.changed.connect(_queue_refresh)
