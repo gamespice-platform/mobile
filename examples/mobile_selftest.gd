@@ -303,21 +303,21 @@ func _test_controls() -> void:
 	var h := c.get_viewport().get_visible_rect().size.y
 	sampler.handle_event(_touch(5, Vector2(w * 0.2, h * 0.5), true))
 	_check(int(sampler.describe()["move_finger"]) == -1, "a touch the game forwards on its own is refused")
-	c._input(_touch(1, Vector2(w * 0.2, h * 0.5), true))
-	c._input(_drag(1, Vector2(w * 0.2, h * 0.5 - 90)))
+	_push(c, _touch(1, Vector2(w * 0.2, h * 0.5), true))
+	_push(c, _drag(1, Vector2(w * 0.2, h * 0.5 - 90)))
 	_check(sampler.sample(0.016).move.y > 0.9, "a stick push up walks forward")
-	c._input(_touch(1, Vector2(w * 0.2, h * 0.5 - 90), false))
+	_push(c, _touch(1, Vector2(w * 0.2, h * 0.5 - 90), false))
 	_check(sampler.sample(0.016).move == Vector2.ZERO, "lifting stops")
 	var yaw0 := sampler.yaw
-	c._input(_touch(2, Vector2(w * 0.8, h * 0.4), true))
-	c._input(_drag(2, Vector2(w * 0.8 + 40, h * 0.4)))
+	_push(c, _touch(2, Vector2(w * 0.8, h * 0.4), true))
+	_push(c, _drag(2, Vector2(w * 0.8 + 40, h * 0.4)))
 	var _cmd := sampler.sample(0.016)
 	_check(sampler.yaw < yaw0, "dragging right turns right")
-	c._input(_touch(2, Vector2(w * 0.8 + 40, h * 0.4), false))
-	c.buttons._input(_touch(3, c.buttons.centre_of(&"jump"), true))
+	_push(c, _touch(2, Vector2(w * 0.8 + 40, h * 0.4), false))
+	_push(c, _touch(3, c.buttons.centre_of(&"jump"), true))
 	_check(c.is_held(&"jump") and sampler.sample(0.016).buttons & GSFpsCommand.BUTTON_JUMP != 0,
 			"a declared button holds its command bit")
-	c.buttons._input(_touch(3, c.buttons.centre_of(&"jump"), false))
+	_push(c, _touch(3, c.buttons.centre_of(&"jump"), false))
 	_check(sampler.sample(0.016).buttons & GSFpsCommand.BUTTON_JUMP == 0, "and releases it")
 	kind[0] = GSMobileAutoFire.TARGET_ENEMY
 	await get_tree().process_frame
@@ -328,7 +328,7 @@ func _test_controls() -> void:
 	sampler = await _controls_pause_and_swap(c, sampler, tun, layout, kind, w, h)
 	rules.schemes = GSMobileRules.SCHEME_DRAG
 	await get_tree().process_frame
-	c._input(_touch(4, Vector2(w * 0.2, h * 0.5), true))
+	_push(c, _touch(4, Vector2(w * 0.2, h * 0.5), true))
 	_check(int(sampler.describe()["move_finger"]) == -1, "a disallowed stick takes no finger")
 	rules.buttons = PackedStringArray(["fire"])
 	await get_tree().process_frame
@@ -342,7 +342,7 @@ func _test_controls() -> void:
 
 ## Pausing hides the overlay and lifts its fingers; a new sampler takes over and the old one gets its own filter back. Returns the new sampler.
 func _controls_pause_and_swap(c: GSMobileControls, sampler: GSFpsTouchSampler, tun: GSFpsTunables, layout: Array[Dictionary], kind: Array[int], w: float, h: float) -> GSFpsTouchSampler:
-	c._input(_touch(6, Vector2(w * 0.2, h * 0.5), true))
+	_push(c, _touch(6, Vector2(w * 0.2, h * 0.5), true))
 	c.paused = true
 	_check(not c.visible and int(sampler.describe()["move_finger"]) == -1, "pausing hides it and lifts its fingers")
 	kind[0] = GSMobileAutoFire.TARGET_ENEMY
@@ -350,7 +350,7 @@ func _controls_pause_and_swap(c: GSMobileControls, sampler: GSFpsTouchSampler, t
 	_check(not c.is_held(&"fire"), "and a paused overlay never fires")
 	kind[0] = GSMobileAutoFire.TARGET_FRIEND
 	c.paused = false
-	c._input(_touch(7, Vector2(w * 0.2, h * 0.5), true))
+	_push(c, _touch(7, Vector2(w * 0.2, h * 0.5), true))
 	var other := GSFpsTouchSampler.new(tun)
 	c.setup(other, layout)
 	_check(c.sampler == other and int(sampler.describe()["move_finger"]) == -1, "a new sampler: the old one's fingers lift")
@@ -360,6 +360,11 @@ func _controls_pause_and_swap(c: GSMobileControls, sampler: GSFpsTouchSampler, t
 	_check(int(sampler.describe()["move_finger"]) == 9, "and the old one gets its own filter back")
 	sampler.handle_event(_touch(9, Vector2(w * 0.2, h * 0.5), false))
 	return other
+
+
+## The overlay's input virtuals are native, so events go in the way a real touch does.
+func _push(at: Node, event: InputEvent) -> void:
+	at.get_viewport().push_input(event, true)
 
 
 func _test_left_handed() -> void:
@@ -379,12 +384,12 @@ func _test_left_handed() -> void:
 	var right := c.buttons.centre_of(&"fire")
 	c.buttons.mirrored = true
 	_check(is_equal_approx(left.x, c.buttons.size.x - right.x) and left.y == right.y, "buttons mirror to the left")
-	c._input(_touch(1, Vector2(w * 0.8, h * 0.5), true))
-	c._input(_drag(1, Vector2(w * 0.8 + 90, h * 0.5)))
+	_push(c, _touch(1, Vector2(w * 0.8, h * 0.5), true))
+	_push(c, _drag(1, Vector2(w * 0.8 + 90, h * 0.5)))
 	_check(sampler.sample(0.016).move.x > 0.9, "the stick is on the right")
 	var yaw0 := sampler.yaw
-	c._input(_touch(2, Vector2(w * 0.2, h * 0.5), true))
-	c._input(_drag(2, Vector2(w * 0.2 - 40, h * 0.5)))
+	_push(c, _touch(2, Vector2(w * 0.2, h * 0.5), true))
+	_push(c, _drag(2, Vector2(w * 0.2 - 40, h * 0.5)))
 	var _cmd := sampler.sample(0.016)
 	_check(sampler.yaw > yaw0, "and look is on the left")
 	c.rules.left_handed_allowed = false
