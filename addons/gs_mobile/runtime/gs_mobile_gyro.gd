@@ -89,7 +89,7 @@ func feed(rates: Vector2, seconds: float) -> void:
 
 func _listen() -> void:  # hot-script: rules not on a traced tick path (events, setup or a script override). Per-tick work here: WRITE IT IN RUST.
 	var win: Variant = GSWeb.get_global("window")
-	_motion_cb = GSWeb.create_callback(_CB_MOTION, GSSimStatic.of(&"GSSimMobileControls", &"motion").bind(self))
+	_motion_cb = GSWeb.create_callback(_CB_MOTION, GSSimMobileControls.motion_listener(self))
 	if win == null or _motion_cb == null:
 		state = State.UNSUPPORTED
 		return
